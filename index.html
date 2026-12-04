@@ -460,13 +460,14 @@ document.querySelectorAll('[data-level]').forEach(b=>b.addEventListener('click',
 $('pauseBtn').addEventListener('click',pause);
 $('resumeBtn').addEventListener('click',resume);
 $('quitBtn').addEventListener('click',()=>{G.on=false;clearBoard();stage.classList.remove('night');document.body.classList.remove('night');$('combo').hidden=true;$('hud').classList.add('hidden');show('menu')});
-$('albumBtn').addEventListener('click',openAlbum);
-$('albumGrid').addEventListener('pointerdown',e=>{const c=e.target.closest('[data-f]');if(c){e.preventDefault();say(c.dataset.f,c)}});
+$('albumBtn').addEventListener('click',()=>{audio();openAlbum()});
+$('albumGrid').addEventListener('click',e=>{const c=e.target.closest('[data-f]');if(c) say(c.dataset.f,c)});
 $('albumClose').addEventListener('click',()=>show('menu'));
 $('againBtn').addEventListener('click',()=>{goFull();start(G.level)});
 $('menuBtn').addEventListener('click',()=>show('menu'));
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 document.addEventListener('contextmenu',e=>e.preventDefault());
+['touchend','click','keydown'].forEach(ev=>document.addEventListener(ev,audio,{capture:true,passive:true}));
 layout(); albumBtn();
 if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}))}
 </script>
