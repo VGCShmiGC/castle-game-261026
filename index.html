@@ -92,15 +92,40 @@ h2{font-size:34px;color:var(--roof-blue)}
 .hint{font-size:14px;color:var(--panel-soft);margin-top:12px}
 #count{position:fixed;z-index:9;inset:0;display:grid;place-items:center;pointer-events:none;font-family:"Suez One",Georgia,serif;font-size:120px;color:#fff;
   -webkit-text-stroke:3px var(--roof-red);text-shadow:0 6px 0 rgba(60,30,80,.4)}
+/* night */
+#night{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity 1.4s ease;
+  background:linear-gradient(rgba(14,18,70,.72),rgba(30,24,90,.5) 55%,rgba(40,25,80,.35));-webkit-mask-image:linear-gradient(to bottom,transparent,#000 6%,#000 92%,transparent),linear-gradient(to right,transparent,#000 6%,#000 94%,transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(to bottom,transparent,#000 6%,#000 92%,transparent),linear-gradient(to right,transparent,#000 6%,#000 94%,transparent);mask-composite:intersect;}
+#night .glow{position:absolute;transform:translate(-50%,-50%);border-radius:50%;
+  background:radial-gradient(circle,rgba(255,214,110,.95) 0 22%,rgba(255,190,80,.45) 45%,rgba(255,190,80,0) 70%);mix-blend-mode:screen}
+#moon{position:fixed;z-index:2;left:18px;top:calc(76px + env(safe-area-inset-top,0px));font-size:54px;opacity:0;transform:translateY(-20px);transition:opacity 1.4s,transform 1.4s;pointer-events:none;filter:drop-shadow(0 0 18px rgba(255,240,180,.9))}
+#bg::after{content:"";position:absolute;inset:0;background:linear-gradient(#141a52,#2a2470 55%,#4a3a6e);opacity:0;transition:opacity 1.4s}
+body.night #bg::after{opacity:1}
+body.night #moon{opacity:1;transform:none}
+#stage.night #night{opacity:1}
+.peek.clock::before{background:radial-gradient(circle,rgba(150,225,255,1) 0 45%,rgba(150,225,255,0) 72%)}
+/* combo chip */
+.chip.combo{color:#d9402b;transition:transform .15s}
+.chip.combo[hidden]{display:none}
+.chip.combo.bump{transform:scale(1.25)}
+/* album */
+.album{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0 14px}
+.album div{aspect-ratio:1;border-radius:16px;display:grid;place-items:center;font-size:34px;background:var(--panel-edge)}
+.album div.lock{font-family:"Suez One",Georgia,serif;font-size:30px;color:var(--panel-soft);opacity:.55}
+.newline{font-size:16px;color:var(--panel-soft);margin:-6px 0 12px}
+.newline b{font-size:26px;letter-spacing:4px}
+.row + .row{margin-top:10px}
+#count.banner{font-size:72px}
 @media (prefers-reduced-motion: reduce){ .peek .who,.peek::before{transition-duration:.01s} .shake{animation:none} }
 </style>
 </head>
 <body>
 <div id="bg"></div>
-<div id="stage"><img id="castle" alt="טירה צבעונית עם דגלים"><div id="layer"></div></div>
+<div id="moon" aria-hidden="true">🌙</div>
+<div id="stage"><img id="castle" alt="טירה צבעונית עם דגלים"><div id="night"></div><div id="layer"></div></div>
 
 <header id="hud" class="hidden">
   <div class="chip" aria-live="polite">⭐ <span id="score">0</span></div>
+  <div class="chip combo" id="combo" hidden>🔥 <span id="comboN">0</span></div>
   <div class="timebar" id="timebar"><i id="timefill"></i></div>
   <button class="iconbtn" id="fsBtn" aria-label="מסך מלא">⛶</button>
   <button class="iconbtn" id="soundBtn" aria-label="צליל">🔊</button>
@@ -116,6 +141,9 @@ h2{font-size:34px;color:var(--roof-blue)}
     <div class="row">
       <button class="btn b-teal" data-level="easy">קל<small>בלי עטלפים</small></button>
       <button class="btn b-red" data-level="hard">קשה<small>זהירות מעטלפים 🦇</small></button>
+    </div>
+    <div class="row">
+      <button class="btn b-blue" id="albumBtn">האלבום שלי 📒<small id="albumCount">0 מתוך 12</small></button>
     </div>
     <div class="hint">אפשר גם ללחוץ על הדגלים ולנגן 🎵</div>
   </div>
@@ -138,10 +166,20 @@ h2{font-size:34px;color:var(--roof-blue)}
     <div class="crowns" id="crowns"></div>
     <div class="big" id="endScore">0</div>
     <div class="best" id="best"></div>
+    <div class="newline" id="newline" hidden></div>
     <div class="row">
       <button class="btn b-red" id="againBtn">עוד פעם</button>
       <button class="btn b-ghost" id="menuBtn">החלפת רמה</button>
     </div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="album">
+  <div class="card">
+    <h2 id="albumTitle">האלבום שלי</h2>
+    <p id="albumText">כל חבר שתופסים נכנס לאלבום. מי עוד חסר?</p>
+    <div class="album" id="albumGrid"></div>
+    <div class="row"><button class="btn b-teal" id="albumClose">חזרה</button></div>
   </div>
 </div>
 
@@ -159,12 +197,15 @@ const LEVELS={
   easy:{gap:1150,stay:1900,bad:0,max:2,crowns:[12,22,32]},
   hard:{gap:800,stay:1250,bad:.25,max:3,crowns:[15,28,42]}
 };
-const ROUND=60;
+const ROUND=60, NIGHT=15;
+const GLOWS=[0,1,2,3,4]; // windows that light up at night
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const $=id=>document.getElementById(id);
 const stage=$('stage'), layer=$('layer');
 $('castle').src=IMG;
+const night=$('night');
+GLOWS.forEach(i=>{const g=document.createElement('div');g.className='glow';g.dataset.x=SPOTS[i][0];g.dataset.y=SPOTS[i][1];night.appendChild(g)});
 
 let s=1;
 function layout(){
@@ -176,13 +217,14 @@ function layout(){
   stage.style.width=w+'px'; stage.style.height=h+'px';
   stage.style.left=(W/2-730*s)+'px';
   stage.style.top=Math.max(top,top+(availH-h)/2)+'px';
-  document.querySelectorAll('[data-x]').forEach(place);
+    document.querySelectorAll('[data-x]').forEach(place);
 }
 function size(){return Math.max(52,Math.min(110,115*s))}
 function place(el){
   el.style.left=(+el.dataset.x*s)+'px'; el.style.top=(+el.dataset.y*s)+'px';
   if(el.classList.contains('peek')) el.style.setProperty('--sz',size()+'px');
   if(el.classList.contains('flag')){const d=Math.max(40,70*s);el.style.width=el.style.height=d+'px';}
+  if(el.classList.contains('glow')){const d=150*s;el.style.width=el.style.height=d+'px';}
 }
 addEventListener('resize',layout); addEventListener('orientationchange',()=>setTimeout(layout,200));
 
@@ -207,7 +249,11 @@ const sfx={
   bad(){tone(300,.3,'sawtooth',.12,0,110)},
   tick(){tone(1200,.05,'square',.06)},
   go(){tone(523,.1);tone(784,.25,'triangle',.22,.1)},
-  end(){[523,659,784,1046].forEach((f,i)=>tone(f,.25,'triangle',.2,i*.12))}
+  end(){[523,659,784,1046].forEach((f,i)=>tone(f,.25,'triangle',.2,i*.12))},
+  clock(){tone(1320,.08,'square',.1);tone(1760,.12,'square',.1,.09)},
+  combo(){[659,784,988,1319].forEach((f,i)=>tone(f,.12,'triangle',.18,i*.05))},
+  night(){tone(392,.5,'sine',.18,0,330);tone(523,.6,'sine',.12,.25,440)},
+  fresh(){tone(1568,.1,'sine',.15,.15);tone(2093,.18,'sine',.15,.25)}
 };
 $('soundBtn').addEventListener('click',()=>{muted=!muted;$('soundBtn').textContent=muted?'🔇':'🔊';try{localStorage.setItem('castle-muted',muted?'1':'0')}catch(e){}});
 function buzz(ms){try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}}
@@ -238,8 +284,23 @@ FLAGS.forEach(([x,y,c,f])=>{
   layer.appendChild(el);
 });
 
+/* ---------- album ---------- */
+let album=new Set();
+try{album=new Set(JSON.parse(localStorage.getItem('castle-album')||'[]'))}catch(e){}
+function saveAlbum(){try{localStorage.setItem('castle-album',JSON.stringify([...album]))}catch(e){}}
+function albumBtn(){ $('albumCount').textContent=album.size===FRIENDS.length?'אספת את כולם! 👑':`${album.size} מתוך ${FRIENDS.length}`; }
+function openAlbum(){
+  $('albumGrid').innerHTML=FRIENDS.map(f=>album.has(f)?`<div>${f}</div>`:`<div class="lock">?</div>`).join('');
+  const all=album.size===FRIENDS.length;
+  $('albumTitle').textContent=all?'אספת את כולם! 👑':'האלבום שלי';
+  $('albumText').textContent=all?'כל החברים של הטירה אצלך. אלופים!':`כל חבר שתופסים נכנס לאלבום. חסרים עוד ${FRIENDS.length-album.size}.`;
+  show('album');
+}
+function banner(t){const c=$('count');c.textContent=t;c.classList.add('banner');c.hidden=false;setTimeout(()=>{c.hidden=true;c.classList.remove('banner')},1300)}
+
 /* ---------- game ---------- */
-const G={on:false,paused:false,level:'easy',score:0,t:0,next:0,active:new Map(),last:0,lastTick:-1};
+const G={on:false,paused:false,level:'easy',score:0,t:0,next:0,active:new Map(),last:0,lastTick:-1,combo:0,bestCombo:0,fresh:[],night:false};
+function setCombo(n){G.combo=n;G.bestCombo=Math.max(G.bestCombo,n);$('comboN').textContent=n;$('combo').hidden=n<3;}
 
 function spawn(now){
   const L=LEVELS[G.level];
@@ -248,16 +309,18 @@ function spawn(now){
   const i=free[Math.floor(Math.random()*free.length)];
   const [x,y]=SPOTS[i];
   const r=Math.random();
-  const kind = r<L.bad ? 'bad' : (r<L.bad+.08 ? 'gold' : 'good');
+  const clockOk=G.t>8&&![...G.active.values()].some(a=>a.kind==='clock');
+  const kind = r<L.bad ? 'bad' : r<L.bad+.08 ? 'gold' : (clockOk&&r<L.bad+.13) ? 'clock' : 'good';
+  const friend=FRIENDS[Math.floor(Math.random()*FRIENDS.length)];
   const el=document.createElement('div');
-  el.className='peek'+(kind==='bad'?' bad':kind==='gold'?' gold':'');
+  el.className='peek'+(kind==='good'?'':' '+kind);
   el.dataset.x=x; el.dataset.y=y;
-  el.innerHTML=`<span class="who">${kind==='bad'?'🦇':kind==='gold'?'⭐':FRIENDS[Math.floor(Math.random()*FRIENDS.length)]}</span>`;
+  el.innerHTML=`<span class="who">${kind==='bad'?'🦇':kind==='gold'?'⭐':kind==='clock'?'⏱️':friend}</span>`;
   place(el); layer.appendChild(el);
   requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add('up')));
   const progress=G.t/ROUND;
-  const stay=L.stay*(1-.3*progress)*(kind==='gold'?.8:1);
-  const item={el,kind,hideAt:now+stay,done:false};
+  const stay=L.stay*(1-.3*progress)*(kind==='gold'||kind==='clock'?.8:1)*(G.night?.9:1);
+  const item={el,kind,friend,hideAt:now+stay,done:false};
   G.active.set(i,item);
   el.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();hit(i,item)});
 }
@@ -270,11 +333,23 @@ function hit(i,item){
   audio();
   const x=+item.el.dataset.x*s, y=+item.el.dataset.y*s;
   if(item.kind==='bad'){
-    G.score=Math.max(0,G.score-2); sfx.bad(); buzz(150); popText(x,y,'−2 אוי!',true);
+    G.score=Math.max(0,G.score-2); sfx.bad(); buzz(150); popText(x,y,'−2 אוי!',true); setCombo(0);
     stage.classList.remove('shake'); void stage.offsetWidth; stage.classList.add('shake');
     item.el.classList.add('hit'); hide(i,item,180);
+  }else if(item.kind==='clock'){
+    G.t=Math.max(0,G.t-5); sfx.clock(); buzz(20); setCombo(G.combo+1);
+    sparks(x,y,['#96e1ff','#fff3dc','#2659c9'],16); popText(x,y-size()*.3,'+5 שניות!');
+    item.el.classList.add('hit'); hide(i,item,180);
   }else{
-    const pts=item.kind==='gold'?3:1; G.score+=pts;
+    const pts=item.kind==='gold'?3:1; G.score+=pts; setCombo(G.combo+1);
+    if(item.kind==='good'&&!album.has(item.friend)){
+      album.add(item.friend); saveAlbum(); G.fresh.push(item.friend);
+      setTimeout(()=>{popText(x,y+size()*.6,'חדש באלבום! 📒');sfx.fresh()},250);
+    }
+    if(G.combo%5===0){
+      G.score+=2; setTimeout(()=>{popText(x,y-size()*1.1,`🔥 רצף ${G.combo}! +2`);sfx.combo()},150);
+      $('combo').classList.add('bump'); setTimeout(()=>$('combo').classList.remove('bump'),200);
+    }
     item.kind==='gold'?sfx.gold():sfx.good(); buzz(15);
     sparks(x,y,item.kind==='gold'?['#f6c533','#fff3dc','#f39a2e']:COLORS,item.kind==='gold'?22:14);
     popText(x,y-size()*.3,`+${pts} ${CHEERS[Math.floor(Math.random()*CHEERS.length)]}`);
@@ -293,14 +368,16 @@ function frame(now){
   $('timebar').classList.toggle('low',left<10);
   const sec=Math.ceil(left); if(left<5&&sec!==G.lastTick){G.lastTick=sec;sfx.tick()}
   const L=LEVELS[G.level];
-  if(now>=G.next){ spawn(now); G.next=now+L.gap*(1-.35*(G.t/ROUND))*(.75+Math.random()*.5); }
-  G.active.forEach((it,i)=>{ if(now>=it.hideAt) hide(i,it); });
+  if(now>=G.next){ spawn(now); G.next=now+L.gap*(1-.35*(G.t/ROUND))*(G.night?.85:1)*(.75+Math.random()*.5); }
+  G.active.forEach((it,i)=>{ if(now>=it.hideAt&&!it.done){ if(it.kind==='good'||it.kind==='gold') setCombo(0); hide(i,it);} });
+  if(left<=NIGHT&&!G.night){ G.night=true; stage.classList.add('night');document.body.classList.add('night'); banner('לילה! 🌙'); sfx.night(); }
   if(left<=0) finish();
 }
 function clearBoard(){G.active.forEach(it=>it.el.remove());G.active.clear();layer.querySelectorAll('.peek').forEach(e=>e.remove())}
-function show(id){['menu','pause','end'].forEach(o=>$(o).classList.toggle('hidden',o!==id))}
+function show(id){['menu','pause','end','album'].forEach(o=>$(o).classList.toggle('hidden',o!==id)); if(id==='menu') albumBtn();}
 async function start(level){
-  audio(); G.level=level; G.score=0; G.t=0; G.lastTick=-1; G.paused=false; clearBoard();
+  audio(); G.level=level; G.score=0; G.t=0; G.lastTick=-1; G.paused=false; G.fresh=[]; G.bestCombo=0; setCombo(0);
+  G.night=false; stage.classList.remove('night');document.body.classList.remove('night'); clearBoard();
   $('score').textContent='0'; $('timefill').style.transform='scaleX(1)';
   show(null); $('hud').classList.remove('hidden');
   const c=$('count'); c.hidden=false;
@@ -309,7 +386,7 @@ async function start(level){
   G.on=true; G.last=performance.now(); G.next=G.last+300; requestAnimationFrame(frame);
 }
 function finish(){
-  G.on=false; clearBoard(); sfx.end();
+  G.on=false; clearBoard(); sfx.end(); stage.classList.remove('night');document.body.classList.remove('night'); $('combo').hidden=true;
   const L=LEVELS[G.level], key='castle-best-'+G.level;
   let best=0; try{best=+localStorage.getItem(key)||0}catch(e){}
   const record=G.score>best; if(record){best=G.score;try{localStorage.setItem(key,best)}catch(e){}}
@@ -317,7 +394,9 @@ function finish(){
   $('crowns').innerHTML=[0,1,2].map(i=>`<span class="${i<n?'':'off'}">👑</span>`).join('');
   $('endTitle').textContent=record&&G.score>0?'שיא חדש!':n>=2?'כל הכבוד!':n===1?'יפה מאוד!':'עוד פעם?';
   $('endScore').textContent=G.score;
-  $('best').textContent=`השיא ברמה ${G.level==='easy'?'קלה':'קשה'}: ${best}`;
+  $('best').textContent=`השיא ברמה ${G.level==='easy'?'קלה':'קשה'}: ${best}`+(G.bestCombo>=3?` · הרצף הכי ארוך: ${G.bestCombo} 🔥`:'');
+  const nl=$('newline'); nl.hidden=!G.fresh.length;
+  if(G.fresh.length) nl.innerHTML=`חדשים באלבום:<br><b>${G.fresh.join(' ')}</b>`;
   $('hud').classList.add('hidden'); show('end');
   if(record&&G.score>0){const r=stage.getBoundingClientRect();for(let k=0;k<5;k++)setTimeout(()=>sparks(r.width*(.25+Math.random()*.5)+ (730*s-r.width/2)*0 ,IH*s*(.2+Math.random()*.4),COLORS,16),k*180)}
 }
@@ -340,12 +419,14 @@ $('fsBtn').addEventListener('click',()=>isFull()?exitFull():goFull());
 document.querySelectorAll('[data-level]').forEach(b=>b.addEventListener('click',()=>{goFull();start(b.dataset.level)}));
 $('pauseBtn').addEventListener('click',pause);
 $('resumeBtn').addEventListener('click',resume);
-$('quitBtn').addEventListener('click',()=>{G.on=false;clearBoard();$('hud').classList.add('hidden');show('menu')});
+$('quitBtn').addEventListener('click',()=>{G.on=false;clearBoard();stage.classList.remove('night');document.body.classList.remove('night');$('combo').hidden=true;$('hud').classList.add('hidden');show('menu')});
+$('albumBtn').addEventListener('click',openAlbum);
+$('albumClose').addEventListener('click',()=>show('menu'));
 $('againBtn').addEventListener('click',()=>{goFull();start(G.level)});
 $('menuBtn').addEventListener('click',()=>show('menu'));
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 document.addEventListener('contextmenu',e=>e.preventDefault());
-layout();
+layout(); albumBtn();
 if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}))}
 </script>
 </body>

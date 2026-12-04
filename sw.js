@@ -1,5 +1,5 @@
 // כשמשנים משהו במשחק – מעלים את המספר כדי שהטאבלט יקבל את הגרסה החדשה
-const CACHE = 'castle-v1';
+const CACHE = 'castle-v2';
 const ASSETS = ['./', './index.html', './castle.jpg', './manifest.webmanifest',
                 './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
@@ -9,7 +9,7 @@ self.addEventListener('install', e => {
 
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys()
-    .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+    .then(keys => Promise.all(keys.filter(k => k.startsWith('castle-') && k !== CACHE).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 
