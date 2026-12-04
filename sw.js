@@ -1,5 +1,5 @@
 // כשמשנים משהו במשחק – מעלים את המספר כדי שהטאבלט יקבל את הגרסה החדשה
-const CACHE = 'castle-v2';
+const CACHE = 'castle-v3';
 const ASSETS = ['./', './index.html', './castle.jpg', './manifest.webmanifest',
                 './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
